@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>烏分身カメラ</title>
+<meta name="description" content="合掌すると体が烏の群れになって飛び去り、誰もいない部屋だけが映るカメラ。iPhone の Safari で動き、録画して送ったり、LINE の画面シェアで見せたりできる。">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="烏分身">
+<meta name="theme-color" content="#0c0a0c">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--bg:#0c0a0c;--ink:#f3eee9;--dim:#b9aea8;--red:#c8142e;--glass:rgba(12,9,11,.58)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);overflow:hidden;
+  font:16px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+#out{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#cam{position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+
+#start{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;overflow-y:auto;
+  padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));
+  background:radial-gradient(120% 80% at 50% 30%,#3a0b14 0%,#140709 55%,#0a0708 100%);text-align:center}
+#start img{width:132px;height:132px;border-radius:30px;box-shadow:0 10px 40px rgba(200,20,46,.35);margin-top:auto;flex:none}
+@media (max-height:600px){#start img{width:84px;height:84px;border-radius:20px}#start h1{font-size:28px;margin-top:12px}}
+#start h1{font-size:34px;line-height:1.1;margin:22px 0 6px;letter-spacing:.04em}
+#start p.lead{margin:0 0 22px;color:var(--dim);font-size:15px;max-width:30em}
+#start ol{text-align:left;margin:0 0 26px;padding:0 0 0 1.3em;max-width:24em;font-size:15px;color:#e6ddd8}
+#start li{margin:6px 0}
+#go{min-width:240px;min-height:56px;border-radius:28px;background:var(--red);font-size:18px;font-weight:700;
+  box-shadow:0 6px 24px rgba(200,20,46,.45)}
+#go:disabled{opacity:.6}
+#startmsg{margin-top:16px;min-height:1.5em;color:#ffb3bd;font-size:14px;max-width:28em}
+#start small{margin-top:auto;padding-top:18px;color:#8d817c;font-size:12px}
+
+#hint{position:fixed;z-index:5;left:50%;transform:translateX(-50%);top:max(14px,env(safe-area-inset-top));
+  max-width:min(92vw,560px);padding:8px 16px;border-radius:20px;background:var(--glass);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font-size:14px;text-align:center;transition:opacity .3s}
+#hint:empty{opacity:0}
+#bar{position:fixed;z-index:5;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:space-evenly;
+  padding:12px max(10px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+  background:linear-gradient(transparent,rgba(0,0,0,.55))}
+.sb{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:64px;min-height:56px;justify-content:center;
+  font-size:12px;color:#eee;text-shadow:0 1px 3px #000}
+.sb .ic{width:44px;height:44px;border-radius:22px;background:var(--glass);display:grid;place-items:center;font-size:20px;
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.sb.on .ic{background:var(--red)}
+#trig{position:relative;width:84px;height:84px;border-radius:42px;display:grid;place-items:center}
+#trig .ring{position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(#fff calc(var(--p,0)*1turn),rgba(255,255,255,.28) 0)}
+#trig .core{position:absolute;inset:6px;border-radius:50%;background:var(--red);display:grid;place-items:center;
+  font-size:15px;font-weight:700;box-shadow:inset 0 0 0 2px rgba(0,0,0,.25)}
+#trig.busy .core{background:#5a0d18}
+#rec .ic b{display:block;width:16px;height:16px;border-radius:50%;background:var(--red)}
+#rec.on .ic b{border-radius:3px;background:#fff}
+#rec.on .ic{background:var(--red)}
+#count{position:fixed;inset:0;z-index:6;display:grid;place-items:center;font-size:120px;font-weight:800;
+  text-shadow:0 4px 30px #000;pointer-events:none}
+#count:empty{display:none}
+
+.sheet{position:fixed;z-index:10;left:0;right:0;bottom:0;max-height:86vh;max-height:86dvh;overflow:auto;
+  margin:0 auto;max-width:640px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  padding:18px max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));background:#151113;border-radius:22px 22px 0 0;
+  box-shadow:0 -10px 40px rgba(0,0,0,.6);transform:translateY(105%);transition:transform .25s}
+.sheet.open{transform:none}
+.sheet h2{font-size:18px;margin:0 0 10px}
+.row{display:flex;align-items:center;justify-content:space-between;min-height:48px;border-bottom:1px solid #2a2326;gap:12px}
+.row span small{display:block;color:var(--dim);font-size:12px}
+.tg{width:52px;height:32px;border-radius:16px;background:#3b3236;position:relative;flex:none}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:13px;background:#fff;transition:left .15s}
+.tg[aria-checked=true]{background:var(--red)}
+.tg[aria-checked=true]::after{left:23px}
+.wide{display:block;width:100%;min-height:50px;border-radius:14px;background:#2b2226;margin-top:12px;font-weight:600}
+.wide.red{background:var(--red)}
+.help{color:#d8cdc8;font-size:14px}
+.help b{color:#fff}
+#clipv{width:100%;max-height:52vh;max-height:52dvh;border-radius:12px;background:#000;display:block}
+#shade{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.4);display:none}
+#shade.open{display:block}
+.share #bar,.share #hint{display:none}
+#toast{position:fixed;z-index:12;left:50%;bottom:calc(130px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  padding:10px 18px;border-radius:14px;background:rgba(20,14,16,.88);font-size:14px;max-width:88vw;text-align:center;
+  transition:opacity .3s;pointer-events:none}
+#toast:empty{opacity:0}
+body.sheeting #hint,body.sheeting #toast{opacity:0}
+@media (prefers-reduced-motion:reduce){.sheet{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="out" aria-label="烏分身カメラの映像"></canvas>
+<video id="cam" playsinline muted autoplay></video>
+
+<section id="start">
+  <img src="icon-512.png" alt="">
+  <h1>烏分身カメラ</h1>
+  <p class="lead">合掌すると体が烏の群れになって飛び去り、誰もいない部屋だけが映ります。もう一度合掌で戻ります。</p>
+  <ol>
+    <li>スマホを<b>スタンドなどで固定</b>する（手持ちだと消えた所がずれます）</li>
+    <li>一度<b>画面の外へ出る</b>と、誰もいない部屋を自動で覚えます</li>
+    <li>胸の前で<b>合掌</b>（または赤いボタン）で烏分身</li>
+  </ol>
+  <button id="go">カメラを開始</button>
+  <div id="startmsg" role="status"></div>
+  <small>映像はこの端末の中だけで処理し、どこにも送りません。</small>
+</section>
+
+<div id="hint" role="status"></div>
+<div id="count"></div>
+<div id="toast" role="status"></div>
+<nav id="bar">
+  <button class="sb" id="roomb"><span class="ic">▣</span>部屋を撮る</button>
+  <button id="trig" aria-label="烏分身（消える・戻る）"><span class="ring"></span><span class="core">烏</span></button>
+  <button class="sb" id="rec"><span class="ic"><b></b></span><span id="rect">録画</span></button>
+  <button class="sb" id="menub"><span class="ic">⋯</span>設定</button>
+</nav>
+
+<div id="shade"></div>
+<section class="sheet" id="menu" aria-label="設定">
+  <h2>設定</h2>
+  <div class="row"><span>合掌で発動<small>手のひらを胸の前で合わせて 0.5 秒</small></span><button class="tg" id="o_gesture" role="switch" aria-checked="true"></button></div>
+  <div class="row"><span>鏡写し<small>自分から見て自然な向き（相手にもこの向きで映ります）</small></span><button class="tg" id="o_mirror" role="switch" aria-checked="true"></button></div>
+  <div class="row"><span>効果音</span><button class="tg" id="o_sound" role="switch" aria-checked="true"></button></div>
+  <div class="row"><span>画面の揺れ</span><button class="tg" id="o_shake" role="switch" aria-checked="true"></button></div>
+  <button class="wide red" id="sharego">共有モードにする（ボタンを隠す）</button>
+  <div class="help">
+    <p><b>LINE で見せる:</b> LINE で 1 対 1 のビデオ通話を始め、コントロールセンターの画面収録ボタンを長押し →「LINE」→「ブロードキャストを開始」。この画面に戻って「共有モード」にすると、ボタンが消えて映像だけが相手に届きます。共有モード中は<b>画面をタップで烏分身</b>、<b>長押しでボタンを戻す</b>。</p>
+    <p><b>ホーム画面に追加</b>（共有ボタン →「ホーム画面に追加」）して開くと、Safari のアドレスバーも消えます。</p>
+    <p><b>消えた所が不自然なとき:</b> スマホを動かさず、一度画面の外へ出て部屋を覚え直す（または「部屋を撮る」）。</p>
+  </div>
+  <button class="wide" id="menuclose">閉じる</button>
+</section>
+<section class="sheet" id="clip" aria-label="録画した動画">
+  <h2>録画した動画</h2>
+  <video id="clipv" playsinline controls></video>
+  <button class="wide red" id="clipsave">保存・送る</button>
+  <a class="wide" id="cliplink" target="_blank" rel="noopener" style="display:none;text-align:center;line-height:50px;color:#fff;text-decoration:none">開いて保存（長押し）</a>
+  <button class="wide" id="clipclose">閉じる</button>
+</section>
+
+<script src="assets.js"></script>
+<script type="module">
+{
+const TV = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3";
+const MB = "https://storage.googleapis.com/mediapipe-models";
+const A = window.KARASU_ASSETS;
+const Q = new URLSearchParams(location.search);
+const TEST = Q.has("test");                     // 自動テスト用（偽カメラ・差分マスク）
+
+// ---------------------------------------------------------------- 設定（PC 版と同じ値）
+const S = {dissolve: 0.85, duration: 2.8, edge: 0.16, crows: 24, feathers: 12, particles: 900,
+           blendIn: 0.25, shadow: 0.25, grain: 0.010};
+const G = {hold: 0.45, touch: 1.0, slim: 0.55, upright: 0.9, lean: 0.75, rearm: 0.6};
+const DARK = [33, 24, 27];                      // 煙・灰・羽根の暗い色（RGB）
+const opt = {gesture: true, mirror: true, sound: true, shake: true};
+try { Object.assign(opt, JSON.parse(localStorage.getItem("karasu.opt") || "{}")); } catch (e) {}
+
+// ---------------------------------------------------------------- 小道具
+const $ = id => document.getElementById(id);
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+const smooth = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
+function rng(seed) {
+  let a = seed >>> 0;
+  const f = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  f.u = (lo, hi) => lo + (hi - lo) * f();
+  f.n = (m = 0, s = 1) => { let u = 0; while (!u) u = f(); return m + s * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * f()); };
+  f.i = n => Math.floor(f() * n);
+  return f;
+}
+function noiseField(w, h, r, cells = 6) {          // なめらかな 0〜1 の雑音
+  const gw = cells + 1, gh = Math.max(2, Math.round(cells * h / w) + 1);
+  const g = new Float32Array(gw * gh); for (let i = 0; i < g.length; i++) g[i] = r();
+  const out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const fy = y / Math.max(1, h - 1) * (gh - 1), y0 = Math.min(gh - 2, Math.floor(fy)), ty = smooth(0, 1, fy - y0);
+    for (let x = 0; x < w; x++) {
+      const fx = x / Math.max(1, w - 1) * (gw - 1), x0 = Math.min(gw - 2, Math.floor(fx)), tx = smooth(0, 1, fx - x0);
+      const a = g[y0 * gw + x0], b = g[y0 * gw + x0 + 1], c = g[(y0 + 1) * gw + x0], d = g[(y0 + 1) * gw + x0 + 1];
+      out[y * w + x] = (a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty;
+    }
+  }
+  return out;
+}
+let toastTimer = 0;
+function toast(msg, sec = 3) { $("toast").textContent = msg; clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("toast").textContent = "", sec * 1000); }
+function hint(msg) { if ($("hint").textContent !== msg) $("hint").textContent = msg; }
+
+// ---------------------------------------------------------------- 画面・カメラ
+const video = $("cam"), out = $("out");
+const ctx = out.getContext("2d", {alpha: false});
+let W = 0, H = 0, MINWH = 0;
+const glc = document.createElement("canvas");
+const gl = glc.getContext("webgl2", {premultipliedAlpha: false, preserveDrawingBuffer: false, antialias: false});
+const roomC = document.createElement("canvas"), roomX = roomC.getContext("2d", {willReadFrequently: true});
+const smallC = document.createElement("canvas"), smallX = smallC.getContext("2d", {willReadFrequently: true});
+const shadowC = document.createElement("canvas"), shadowX = shadowC.getContext("2d");
+let stream = null;
+
+// 縦持ちなら縦長（720x1280）、横持ちなら横長を頼む。端末によって幅・高さの解釈が逆のことがあるので、
+// 届いた映像の向きが画面と違えば、逆の指定でもう一度開く
+const openCam = portrait => navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: "user",
+  width: {ideal: portrait ? 720 : 1280}, height: {ideal: portrait ? 1280 : 720}, frameRate: {ideal: 30}}});
+const stopCam = () => { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; };
+async function attachCam(s) {
+  stream = s; video.srcObject = s;
+  try { await video.play(); } catch (e) {}
+  const t0 = performance.now();                       // loadedmetadata の時点では幅が 0 のことがある
+  while (!(video.videoWidth > 0) && performance.now() - t0 < 5000) await new Promise(r => setTimeout(r, 50));
+  if (!(video.videoWidth > 0)) throw new Error("カメラの映像が届きません");
+  s.getVideoTracks()[0].addEventListener("ended", () => toast("カメラが止まりました。開き直してください", 6));
+}
+async function startCamera() {
+  const portrait = innerHeight > innerWidth;
+  stopCam();
+  await attachCam(await openCam(portrait));
+  if (!TEST && (video.videoHeight > video.videoWidth) !== portrait) {
+    stopCam();
+    try { await attachCam(await openCam(!portrait)); }
+    catch (e) { stopCam(); await attachCam(await openCam(portrait)); }
+  }
+}
+function fitSize() {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if (!(vw > 0 && vh > 0)) return false;
+  const s = Math.min(1, 1280 / Math.max(vw, vh));
+  const w = Math.round(vw * s / 2) * 2, h = Math.round(vh * s / 2) * 2;
+  if (w === W && h === H) return false;
+  W = w; H = h; MINWH = Math.min(W, H);
+  out.width = glc.width = roomC.width = W; out.height = glc.height = roomC.height = H;
+  shadowC.width = Math.ceil(W / 10); shadowC.height = Math.ceil(H / 10);
+  GW = 24; GH = Math.max(8, Math.round(24 * H / W));
+  smallC.width = GW; smallC.height = GH;
+  const had = roomReady;
+  roomReady = false; roomSmall = null; gainPrev = null; capture = null; tookThisExit = false; emptyFor = 0;
+  hold.fill(0);
+  if (state !== "visible") { state = "visible"; burst = null; }       // 向きが変わったら演出は打ち切る
+  if (rec) rec.stop();
+  if (had) toast("画面の向きが変わったので、部屋を覚え直します", 4);
+  if (gl) gl.viewport(0, 0, W, H);
+  return true;
+}
+
+// ---------------------------------------------------------------- WebGL（人物を消す・崩す）
+const VS = `#version 300 es
+in vec2 p; out vec2 vUv; void main(){ vUv = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }`;
+const FS = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 o;
+uniform sampler2D tLive, tRoom, tGain, tMask, tHold, tVanish;
+uniform int uMode; uniform float uT, uEdge, uDis, uBgLive, uGrain, uSeed;
+const vec3 DARK = vec3(33.0, 24.0, 27.0) / 255.0;
+float hash(vec2 q){ vec3 p3 = fract(vec3(q.xyx) * 0.1031 + uSeed); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+void main(){
+  vec2 p = vec2(vUv.x, 1.0 - vUv.y);
+  vec3 live = texture(tLive, p).rgb;
+  if (uMode == 0) { o = vec4(live, 1.0); return; }
+  vec3 room = texture(tRoom, p).rgb * texture(tGain, p).rgb * (255.0 / 128.0);   // 128 = 明るさそのまま
+  room += (hash(gl_FragCoord.xy) - 0.5) * uGrain * 2.0;            // カメラのざらつき（測った強さ）
+  float w = clamp(texture(tHold, p).r * 1.6, 0.0, 1.0);           // 人物（広げて少し保持）の所だけ部屋で隠す
+  vec3 base = mix(live, room, w);
+  if (uMode == 2) { o = vec4(base, 1.0); return; }
+  float m = texture(tMask, p).r;
+  float v = texture(tVanish, p).r * uDis;
+  float k = clamp(1.0 - (uT - v) / uEdge, 0.0, 1.0);              // 1 = まだ残っている, 0 = 崩れ切った
+  float a = m * k;
+  a = a + (1.0 - a) * uBgLive;                                     // 最初の一瞬は背景も生の映像
+  vec3 c = mix(base, live, a);
+  float front = 2.6 * m * k * (1.0 - k);                           // 崩れかけの縁は黒く（烏に変わる）
+  c = mix(c, DARK, min(front, 0.92));
+  o = vec4(c, 1.0);
+}`;
+let prog, U = {}, tex = {};
+function glInit() {
+  if (!gl) throw new Error("この端末では WebGL2 が使えません");
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+  gl.useProgram(prog);
+  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  for (const n of ["tLive", "tRoom", "tGain", "tMask", "tHold", "tVanish", "uMode", "uT", "uEdge", "uDis", "uBgLive", "uGrain", "uSeed"])
+    U[n] = gl.getUniformLocation(prog, n);
+  ["tLive", "tRoom", "tGain", "tMask", "tHold", "tVanish"].forEach((n, i) => {
+    const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.uniform1i(U[n], i); tex[n] = i;
+  });
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  upR8("tMask", 1, 1, new Uint8Array([0])); upR8("tHold", 1, 1, new Uint8Array([0]));
+  upR8("tVanish", 1, 1, new Uint8Array([255]));
+  upRGBA("tGain", 1, 1, new Uint8Array([128, 128, 128, 255]));
+  upRGBA("tRoom", 1, 1, new Uint8Array([0, 0, 0, 255]));
+
+}
+// iPhone はアプリの切り替えやメモリ不足で WebGL を捨てることがある: 戻ったら作り直して、部屋と崩れ方を入れ直す
+let glLost = false, lastVanish = null;
+glc.addEventListener("webglcontextlost", e => { e.preventDefault(); glLost = true; });
+glc.addEventListener("webglcontextrestored", () => {
+  try {
+    glInit(); gl.viewport(0, 0, W, H); gainPrev = null;
+    if (roomReady) upImage("tRoom", roomC);
+    if (lastVanish) upR8("tVanish", lastVanish.w, lastVanish.h, lastVanish.d);
+    glLost = false;
+  } catch (e) { window.karasu.error = String(e); }
+});
+function bindTex(n) { gl.activeTexture(gl.TEXTURE0 + tex[n]); }
+function upR8(n, w, h, data) { bindTex(n); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, data); }
+function upRGBA(n, w, h, data) { bindTex(n); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data); }
+function upImage(n, img) { bindTex(n); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); }
+function glDraw(mode, t, bgLive) {
+  upImage("tLive", video);
+  gl.uniform1i(U.uMode, mode); gl.uniform1f(U.uT, t); gl.uniform1f(U.uEdge, S.edge); gl.uniform1f(U.uDis, S.dissolve);
+  gl.uniform1f(U.uBgLive, bgLive); gl.uniform1f(U.uGrain, S.grain); gl.uniform1f(U.uSeed, Math.random());
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+// ---------------------------------------------------------------- 人物のマスク・部屋
+const MG = 128;                                 // 保持用のマスクの解像度
+let mask = new Float32Array(0), maskW = 0, maskH = 0, coverage = 0;
+const hold = new Float32Array(MG * MG), tmpA = new Float32Array(MG * MG), tmpB = new Float32Array(MG * MG);
+const hold8 = new Uint8Array(MG * MG);
+let mask8 = new Uint8Array(0);
+let face = null, eyes = [], hands = [];
+let roomReady = false, roomSmall = null, gainPrev = null, GW = 24, GH = 43;
+
+function maskAt(x, y) {                         // 画像の座標 (px) のマスク値
+  if (!maskW) return 0;
+  const mx = clamp(Math.floor(x / W * maskW), 0, maskW - 1), my = clamp(Math.floor(y / H * maskH), 0, maskH - 1);
+  return mask[my * maskW + mx];
+}
+function setMask(data, w, h) {
+  if (mask.length !== w * h) { mask = new Float32Array(w * h); mask8 = new Uint8Array(w * h); }
+  mask.set(data); maskW = w; maskH = h;
+  let c = 0;
+  for (let i = 0; i < mask.length; i++) { const v = mask[i]; mask8[i] = v * 255; if (v > 0.5) c++; }
+  coverage = c / mask.length;
+  upR8("tMask", w, h, mask8);
+  // 保持マスク: 128x128 に縮め、広げて（最大値フィルタ）、ゆっくり減衰させる。顔・手の枠も足す
+  const sx = w / MG, sy = h / MG;
+  for (let y = 0; y < MG; y++) for (let x = 0; x < MG; x++) {
+    const v = mask[Math.min(h - 1, Math.floor((y + 0.5) * sy)) * w + Math.min(w - 1, Math.floor((x + 0.5) * sx))];
+    tmpA[y * MG + x] = v > 0.25 ? Math.min(1, v * 1.6) : 0;
+  }
+  const rx = Math.max(1, Math.round(0.035 * MINWH / (W / MG))), ry = Math.max(1, Math.round(0.035 * MINWH / (H / MG)));
+  for (let y = 0; y < MG; y++) for (let x = 0; x < MG; x++) {
+    let m = 0; const r0 = y * MG;
+    for (let k = Math.max(0, x - rx); k <= Math.min(MG - 1, x + rx); k++) if (tmpA[r0 + k] > m) m = tmpA[r0 + k];
+    tmpB[r0 + x] = m;
+  }
+  for (let x = 0; x < MG; x++) for (let y = 0; y < MG; y++) {
+    let m = 0;
+    for (let k = Math.max(0, y - ry); k <= Math.min(MG - 1, y + ry); k++) if (tmpB[k * MG + x] > m) m = tmpB[k * MG + x];
+    tmpA[y * MG + x] = m;
+  }
+  const boxes = [];
+  if (face) boxes.push([face.x - 0.25 * face.w, face.y - 0.35 * face.h, face.x + 1.25 * face.w, face.y + 1.3 * face.h]);
+  for (const hd of hands) {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const p of hd) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+    const pad = 0.25 * Math.max(x1 - x0, y1 - y0);
+    boxes.push([x0 - pad, y0 - pad, x1 + pad, y1 + pad]);
+  }
+  for (const b of boxes) {
+    const x0 = clamp(Math.floor(b[0] / W * MG), 0, MG), x1 = clamp(Math.ceil(b[2] / W * MG), 0, MG);
+    const y0 = clamp(Math.floor(b[1] / H * MG), 0, MG), y1 = clamp(Math.ceil(b[3] / H * MG), 0, MG);
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) tmpA[y * MG + x] = 1;
+  }
+  for (let i = 0; i < hold.length; i++) { const v = Math.max(tmpA[i], hold[i] * 0.88); hold[i] = v; hold8[i] = v * 255; }
+  upR8("tHold", MG, MG, hold8);
+}
+function holdAt(x, y) {
+  return hold[clamp(Math.floor(y / H * MG), 0, MG - 1) * MG + clamp(Math.floor(x / W * MG), 0, MG - 1)];
+}
+
+// 部屋の撮影: 何コマかを平均して雑音を減らす（小数で足し合わせる）。1 コマ目と平均の差からカメラの雑音も測る
+let capture = null;                             // {k, n, acc, first}
+function beginCapture(n = 10) { capture = {k: 0, n, acc: new Float32Array(W * H * 3), first: null}; }
+function feedCapture(mode) {                     // glc（WebGL で描いた生の映像）から撮る: 生の映像と同じ色の変換になる
+  if (!capture) return;
+  if (mode !== 0) { capture = null; return; }
+  roomX.drawImage(glc, 0, 0, W, H);
+  const d = roomX.getImageData(0, 0, W, H).data, acc = capture.acc;
+  for (let i = 0, j = 0; i < d.length; i += 4, j += 3) { acc[j] += d[i]; acc[j + 1] += d[i + 1]; acc[j + 2] += d[i + 2]; }
+  if (!capture.k) capture.first = d.slice();
+  if (++capture.k >= capture.n) {
+    const img = roomX.createImageData(W, H), o = img.data, f = capture.first, k = capture.n;
+    let s2 = 0, cnt = 0;
+    for (let i = 0, j = 0; i < o.length; i += 4, j += 3) {
+      for (let c = 0; c < 3; c++) o[i + c] = Math.round(acc[j + c] / k);
+      o[i + 3] = 255;
+      if ((j & 63) === 0) { const e = f[i + 1] - acc[j + 1] / k; s2 += e * e; cnt++; }
+    }
+    const sigma = Math.sqrt(s2 / Math.max(cnt, 1) / (1 - 1 / k));
+    S.grain = clamp(sigma, 0.5, 6) * Math.sqrt(3) / 255;     // 一様な雑音 ±A の標準偏差は A/√3
+    roomX.putImageData(img, 0, 0);
+    capture = null; roomReady = true;
+    window.karasu.noise = sigma;
+    upImage("tRoom", roomC);
+    smallX.drawImage(roomC, 0, 0, GW, GH);
+    roomSmall = smallX.getImageData(0, 0, GW, GH).data.slice();
+    gainPrev = null; upRGBA("tGain", 1, 1, new Uint8Array([128, 128, 128, 255]));
+    toast("誰もいない部屋を覚えました。合掌か赤いボタンで烏分身");
+  }
+}
+// 自動撮影: 人がいなくなって 0.8 秒たったら（画面から出るたびに 1 回）
+let emptyFor = 0, tookThisExit = false;
+function autoCapture(dt) {
+  if (state !== "visible" || capture || countdown) return;
+  const empty = coverage < 0.003 && !face;
+  if (empty) { emptyFor += dt; if (emptyFor >= 0.8 && !tookThisExit) { tookThisExit = true; beginCapture(); } }
+  else { if (coverage > 0.02 || face) tookThisExit = false; emptyFor = 0; }
+}
+// 明るさ・色合わせ（自動露出で部屋の明るさが変わっても、隠した所が浮かないように）
+function harmonize() {                          // glc の人物から離れた所（＝生の映像）と部屋を比べる
+  if (!roomReady || !roomSmall) return;
+  smallX.drawImage(glc, 0, 0, GW, GH);
+  const live = smallX.getImageData(0, 0, GW, GH).data;
+  const n = GW * GH, g = new Float32Array(n * 3), ok = new Uint8Array(n);
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+    const i = y * GW + x;
+    if (holdAt((x + 0.5) / GW * W, (y + 0.5) / GH * H) > 0.02) continue;
+    ok[i] = 1;
+    for (let c = 0; c < 3; c++) g[i * 3 + c] = clamp((live[i * 4 + c] + 6) / (roomSmall[i * 4 + c] + 6), 0.5, 2);
+  }
+  for (let pass = 0; pass < 40; pass++) {        // 人物の所は周りから埋める
+    let left = 0; const nk = ok.slice();
+    for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+      const i = y * GW + x; if (ok[i]) continue;
+      let s0 = 0, s1 = 0, s2 = 0, c = 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= GW || yy >= GH) continue;
+        const j = yy * GW + xx; if (!ok[j]) continue;
+        s0 += g[j * 3]; s1 += g[j * 3 + 1]; s2 += g[j * 3 + 2]; c++;
+      }
+      if (c) { g[i * 3] = s0 / c; g[i * 3 + 1] = s1 / c; g[i * 3 + 2] = s2 / c; nk[i] = 1; } else left++;
+    }
+    ok.set(nk); if (!left) break;
+  }
+  for (let i = 0; i < n * 3; i++) if (!ok[Math.floor(i / 3)]) g[i] = 1;
+  if (gainPrev) for (let i = 0; i < g.length; i++) g[i] = gainPrev[i] * 0.5 + g[i] * 0.5;
+  gainPrev = g;
+  const d = new Uint8Array(n * 4);
+  for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) d[i * 4 + c] = clamp(Math.round(g[i * 3 + c] * 128), 0, 255); d[i * 4 + 3] = 255; }
+  upRGBA("tGain", GW, GH, d);
+}
+
+// ---------------------------------------------------------------- 合掌の判定（PC 版 gesture.py と同じ）
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const handLen = lm => dist(lm[9], lm[0]) + 1e-6;
+function pointingUp(lm) { const L = handLen(lm), rise = lm[0].y - lm[12].y, drift = Math.abs(lm[12].x - lm[0].x);
+  return [rise / L >= G.upright && drift <= G.lean * Math.max(rise, 1e-6), rise / L]; }
+function palmsGap(a, b) { const P = [0, 5, 9, 13, 17, 8, 12]; let s = 0; for (const i of P) s += dist(a[i], b[i]);
+  return s / P.length / ((handLen(a) + handLen(b)) / 2); }
+function nearChest(c, strict) {
+  if (!face) return !strict && c.x >= 0.2 * W && c.x <= 0.8 * W;
+  const cx = face.x + face.w / 2, cy = face.y + face.h / 2, reach = strict ? 0.9 : 1.3;
+  return Math.abs(c.x - cx) <= reach * face.w && c.y >= cy && c.y <= cy + 4 * face.h;
+}
+function palmCenter(...hs) { let x = 0, y = 0, n = 0; for (const h of hs) for (const i of [0, 5, 9, 13, 17]) { x += h[i].x; y += h[i].y; n++; } return {x: x / n, y: y / n}; }
+function praying() {
+  if (!hands.length) return false;
+  if (hands.length >= 2) {
+    const [a, b] = hands;
+    return palmsGap(a, b) <= G.touch && pointingUp(a)[0] && pointingUp(b)[0] && nearChest(palmCenter(a, b), false);
+  }
+  const lm = hands[0];
+  return pointingUp(lm)[0] && dist(lm[5], lm[17]) / handLen(lm) <= G.slim && nearChest(palmCenter(lm), true);
+}
+const trig = {score: 0, armed: true, released: 0,
+  update(det, dt) { dt = clamp(dt, 0, 0.25);
+    if (det) { this.score = Math.min(1, this.score + dt / G.hold); this.released = 0; }
+    else { this.score = Math.max(0, this.score - dt / (0.6 * G.hold)); this.released += dt;
+      if (!this.armed && this.released >= G.rearm) this.armed = true; }
+    if (this.armed && this.score >= 1 - 1e-6) { this.armed = false; this.score = 0; return true; }
+    return false; }};
+
+// ---------------------------------------------------------------- 烏の群れ（PC 版 crows.Flock と同じ飛び方）
+const HZ = 60;
+class Flock {
+  constructor(spawn, t0, size, dur, r, center) {
+    const n = this.n = spawn.length;
+    // 画角 68° は長い辺に対して（縦持ちでも横持ちでも同じ遠近感）
+    this.fpx = (Math.max(W, H) / 2) / Math.tan(34 * Math.PI / 180); this.cx = W / 2; this.cy = H / 2; this.dur = dur;
+    this.t0 = t0; this.L = new Float32Array(n); this.r0 = new Float32Array(n);
+    const Z0 = 0.8, fpx = this.fpx, cx = this.cx, cy = this.cy;
+    const unit = v => { const m = Math.hypot(...v) || 1; return v.map(x => x / m); };
+    const p0 = [], g = [], v0 = [], cruise = [];
+    const c = [(center.x - cx) * Z0 / fpx, (center.y - cy) * Z0 / fpx, Z0];
+    this.fC = []; this.fT = []; this.ph0 = []; this.wobW = []; this.wobP = []; this.wobA = [];
+    for (let i = 0; i < n; i++) {
+      const z = Z0 * (1 + r.n(0, 0.05));
+      const L = this.L[i] = size[i] * z / fpx;
+      const r0 = this.r0[i] = z / L;                     // 飛び立つときのカメラまでの距離（体長の何倍か）
+      const zs = clamp(r0 / 8.8, 0.3, 1);               // カメラが近いときは奥へ行く量を減らす（小さく縮んで画面に残らないように）
+      const p = [(spawn[i].x - cx) * z / fpx, (spawn[i].y - cy) * z / fpx, z]; p0.push(p);
+      const o = unit([p[0] - c[0] + r.n(0, 1e-3), p[1] - c[1] + r.n(0, 1e-3), 0]);
+      const ox = Math.abs(o[0]) < 0.15 ? (r() < 0.5 ? -0.5 : 0.5) : o[0];
+      const u = r(); const kind = u < 0.42 ? 0 : u < 0.67 ? 1 : u < 0.89 ? 2 : 3;
+      let gg;
+      if (kind === 0) gg = [ox * 0.9, -1 + 0.3 * clamp(o[1], 0, 1), r.u(-0.3, 0.5) * zs];
+      else if (kind === 1) gg = [ox * 0.5 + r.n(0, 0.2), r.u(-1.1, -0.8), r.u(0.35, 0.65) * zs];
+      else if (kind === 2) { const side = Math.sign(ox); gg = [side * Z0 * r.u(0.28, 0.42) - p[0], -Z0 * r.u(0.05, 0.25) - p[1], -p[2]]; }
+      else gg = [ox * 1.2, r.u(-0.45, -0.1), r.u(-0.2, 0.3) * zs];
+      gg = unit(gg); g.push(gg);
+      cruise.push(r.u(8, 12.5) * L * (kind === 2 ? 1.25 : 1));
+      const d = unit([ox, -1.1, r.n(0, 0.3)]), sp = r.u(2, 3.5) * L;
+      v0.push(unit([0.55 * gg[0] + 0.45 * d[0], 0.55 * gg[1] + 0.45 * d[1], 0.55 * gg[2] + 0.45 * d[2]]).map(x => x * sp));
+      this.fC.push(r.u(4, 5.2)); this.fT.push(r.u(6, 7.2)); this.ph0.push(r());
+      this.wobW.push([r.u(4, 9), r.u(4, 9), r.u(4, 9)]); this.wobP.push([r.u(0, 6.283), r.u(0, 6.283), r.u(0, 6.283)]);
+      this.wobA.push([5 * L, 3 * L, 2.5 * L]);
+    }
+    // 60Hz で前もって飛ばしておく
+    const steps = this.steps = Math.ceil(dur * HZ) + 3, dt = 1 / HZ;
+    this.P = new Float32Array(steps * n * 3); this.V = new Float32Array(steps * n * 3); this.PH = new Float32Array(steps * n);
+    const p = p0.map(x => x.slice()), v = p0.map(() => [0, 0, 0]), started = new Uint8Array(n), ph = this.ph0.slice();
+    const acc = p0.map(() => [0, 0, 0]);
+    for (let k = 0; k < steps; k++) {
+      const t = k * dt;
+      for (let i = 0; i < n; i++) {
+        const act = t >= t0[i];
+        if (act && !started[i]) { v[i] = v0[i].slice(); started[i] = 1; }
+        const a = acc[i];
+        if (!act) { a[0] = a[1] = a[2] = 0; continue; }
+        for (let c3 = 0; c3 < 3; c3++) a[c3] = (g[i][c3] * cruise[i] - v[i][c3]) / 0.35;
+        const m = Math.hypot(a[0], a[1], a[2]), amax = 38 * this.L[i];
+        if (m > amax) for (let c3 = 0; c3 < 3; c3++) a[c3] *= amax / m;
+      }
+      for (let i = 0; i < n; i++) {                     // ぶつからないように離れる
+        if (t < t0[i]) continue;
+        const R = 1.1 * this.L[i];
+        for (let j = 0; j < n; j++) {
+          if (j === i || t < t0[j]) continue;
+          const dx = p[i][0] - p[j][0], dy = p[i][1] - p[j][1], dz = p[i][2] - p[j][2], dd = Math.hypot(dx, dy, dz);
+          if (dd < R && dd > 1e-9) { const f = 26 * this.L[i] * (1 - dd / R) / dd; acc[i][0] += f * dx; acc[i][1] += f * dy; acc[i][2] += f * dz; }
+        }
+      }
+      for (let i = 0; i < n; i++) {
+        const o = (k * n + i) * 3, act = t >= t0[i], age = Math.max(t - t0[i], 0);
+        if (act) { const s = smooth(0.1, 0.5, age); for (let c3 = 0; c3 < 3; c3++) acc[i][c3] += this.wobA[i][c3] * Math.sin(this.wobW[i][c3] * t + this.wobP[i][c3]) * s; }
+        this.P[o] = p[i][0]; this.P[o + 1] = p[i][1]; this.P[o + 2] = p[i][2];
+        const vv = act ? v[i] : v0[i].map(x => x * 1e-3);
+        this.V[o] = vv[0]; this.V[o + 1] = vv[1]; this.V[o + 2] = vv[2];
+        this.PH[k * n + i] = ph[i];
+        if (act) {
+          for (let c3 = 0; c3 < 3; c3++) { v[i][c3] += acc[i][c3] * dt; p[i][c3] += v[i][c3] * dt; }
+          ph[i] += (this.fC[i] + (this.fT[i] - this.fC[i]) * Math.exp(-age / 0.45)) * dt;
+        }
+      }
+    }
+  }
+  state(t, i, s) {                                   // s = 書き込み先 {x,y,z,vx,vy,vz,ph}
+    const x = clamp(t * HZ, 0, this.steps - 1.001), k = Math.floor(x), w = x - k, n = this.n;
+    const a = (k * n + i) * 3, b = ((k + 1) * n + i) * 3;
+    s.x = this.P[a] + (this.P[b] - this.P[a]) * w; s.y = this.P[a + 1] + (this.P[b + 1] - this.P[a + 1]) * w;
+    s.z = this.P[a + 2] + (this.P[b + 2] - this.P[a + 2]) * w;
+    s.vx = this.V[a] + (this.V[b] - this.V[a]) * w; s.vy = this.V[a + 1] + (this.V[b + 1] - this.V[a + 1]) * w;
+    s.vz = this.V[a + 2] + (this.V[b + 2] - this.V[a + 2]) * w;
+    s.ph = this.PH[k * n + i] + (this.PH[(k + 1) * n + i] - this.PH[k * n + i]) * w;
+    return s;
+  }
+}
+
+// ---------------------------------------------------------------- 消える演出（PC 版 crow_fx.Burst と同じ考え方）
+function kmeans(xs, ys, n, r) {
+  const N = xs.length; n = Math.min(n, N); if (!n) return [];
+  let idx = [...Array(N).keys()];
+  if (N > 2500) { for (let i = 0; i < 2500; i++) { const j = i + r.i(N - i); [idx[i], idx[j]] = [idx[j], idx[i]]; } idx = idx.slice(0, 2500); }
+  const px = idx.map(i => xs[i]), py = idx.map(i => ys[i]), M = px.length;
+  const cx = [], cy = [], d2 = new Float64Array(M).fill(1e18);
+  let f = r.i(M); cx.push(px[f]); cy.push(py[f]);
+  while (cx.length < n) {                              // k-means++ の初期値
+    let s = 0; const c = cx.length - 1;
+    for (let i = 0; i < M; i++) { const d = (px[i] - cx[c]) ** 2 + (py[i] - cy[c]) ** 2; if (d < d2[i]) d2[i] = d; s += d2[i]; }
+    let t = r() * s, i = 0; for (; i < M - 1; i++) { t -= d2[i]; if (t <= 0) break; }
+    cx.push(px[i]); cy.push(py[i]);
+  }
+  const lab = new Int32Array(M);
+  for (let it = 0; it < 10; it++) {
+    for (let i = 0; i < M; i++) { let best = 0, bd = 1e18; for (let c = 0; c < n; c++) { const d = (px[i] - cx[c]) ** 2 + (py[i] - cy[c]) ** 2; if (d < bd) { bd = d; best = c; } } lab[i] = best; }
+    const sx = new Float64Array(n), sy = new Float64Array(n), cnt = new Float64Array(n);
+    for (let i = 0; i < M; i++) { sx[lab[i]] += px[i]; sy[lab[i]] += py[i]; cnt[lab[i]]++; }
+    for (let c = 0; c < n; c++) if (cnt[c]) { cx[c] = sx[c] / cnt[c]; cy[c] = sy[c] / cnt[c]; }
+  }
+  return cx.map((x, i) => ({x, y: cy[i]}));
+}
+
+function makeBurst(snapshotData) {
+  const r = rng((Math.random() * 2 ** 31) | 0);
+  const VW = Math.max(8, Math.round(W / 8)), VH = Math.max(8, Math.round(H / 8)), cell = W / VW;
+  // 体の点（1/8 の解像度）
+  const xs = [], ys = [];
+  for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) {
+    const X = (x + 0.5) * W / VW, Y = (y + 0.5) * H / VH;
+    if (maskAt(X, Y) > 0.5) { xs.push(X); ys.push(Y); }
+  }
+  if (!xs.length) { xs.push(W / 2); ys.push(H * 0.6); }
+  const seeds = kmeans(xs, ys, S.crows, r), n = seeds.length;
+  const center = {x: xs.reduce((a, b) => a + b, 0) / xs.length, y: ys.reduce((a, b) => a + b, 0) / ys.length};
+  let focus;
+  const eyePts = eyes.slice(0, 2);
+  if (eyePts.length) focus = {x: eyePts.reduce((a, e) => a + e.x, 0) / eyePts.length, y: eyePts.reduce((a, e) => a + e.y, 0) / eyePts.length};
+  else { const lim = [...ys].sort((a, b) => a - b)[Math.floor(ys.length * 0.15)]; let sx = 0, sy = 0, c = 0;
+    for (let i = 0; i < xs.length; i++) if (ys[i] <= lim) { sx += xs[i]; sy += ys[i]; c++; } focus = {x: sx / c, y: sy / c}; }
+  const d = seeds.map(s => Math.hypot(s.x - focus.x, s.y - focus.y)), dmax = Math.max(...d, 1e-6);
+  // 体じゅうがほぼ同時に弾け、目から遠い所ほど少しだけ早い。目の所が最後（すぐ後）
+  const tSeed = d.map(v => S.dissolve * (0.02 + 0.62 * clamp(0.3 * (1 - v / dmax) + 0.7 * r(), 0, 1)));
+  const last = d.indexOf(Math.min(...d)); tSeed[last] = S.dissolve * 0.70;
+  const eyeT = eyePts.length ? tSeed[last] : S.dissolve;
+  // 崩れる時刻の地図（塊の境目は雑音でゆがませる）
+  const wx = noiseField(VW, VH, r), wy = noiseField(VW, VH, r);
+  const csz = Math.sqrt(xs.length / n) * cell / 2;
+  let v = new Float32Array(VW * VH);
+  for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) {
+    const i = y * VW + x, X = (x + 0.5) * cell + (wx[i] - 0.5) * 1.8 * csz, Y = (y + 0.5) * H / VH + (wy[i] - 0.5) * 1.8 * csz;
+    let best = 0, bd = 1e18;
+    for (let c = 0; c < n; c++) { const dd = (X - seeds[c].x) ** 2 + (Y - seeds[c].y) ** 2; if (dd < bd) { bd = dd; best = c; } }
+    v[i] = tSeed[best];
+  }
+  for (let pass = 0; pass < 2; pass++) {               // 境目をなめらかに
+    const o = new Float32Array(v.length);
+    for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) {
+      let s = 0, c = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy;
+        if (xx >= 0 && yy >= 0 && xx < VW && yy < VH) { s += v[yy * VW + xx]; c++; } }
+      o[y * VW + x] = s / c;
+    }
+    v = o;
+  }
+  const nz = noiseField(VW, VH, r, 14);
+  for (let i = 0; i < v.length; i++) v[i] = clamp(v[i] + (nz[i] - 0.5) * 0.10, 0, S.dissolve);
+  // 目のまわりは目の塊の時刻にそろえる
+  let eyeR = 0, eyeV = S.dissolve;
+  if (eyePts.length) {
+    const sep = clamp(eyePts.length === 2 ? Math.hypot(eyePts[0].x - eyePts[1].x, eyePts[0].y - eyePts[1].y) : 0.07 * W, 0.02 * W, 0.2 * W);
+    eyeR = 0.14 * sep; const sig = 0.45 * sep;
+    for (let y = 0; y < VH; y++) for (let x = 0; x < VW; x++) {
+      const X = (x + 0.5) * cell, Y = (y + 0.5) * H / VH; let keep = 0;
+      for (const e of eyePts) keep = Math.max(keep, Math.exp(-((X - e.x) ** 2 + (Y - e.y) ** 2) / (2 * sig * sig)));
+      v[y * VW + x] += (eyeT - v[y * VW + x]) * keep;
+    }
+    eyeV = Math.min(...eyePts.map(e => v[clamp(Math.floor(e.y / H * VH), 0, VH - 1) * VW + clamp(Math.floor(e.x / W * VW), 0, VW - 1)]));
+  }
+  const v8 = new Uint8Array(v.length); for (let i = 0; i < v.length; i++) v8[i] = Math.round(v[i] / S.dissolve * 255);
+  upR8("tVanish", VW, VH, v8); lastVanish = {w: VW, h: VH, d: v8};
+  const vAt = (X, Y) => v[clamp(Math.floor(Y / H * VH), 0, VH - 1) * VW + clamp(Math.floor(X / W * VW), 0, VW - 1)];
+
+  // 烏
+  // 烏の大きさは顔の大きさに合わせる（顔が見つからなければ、切り抜きの頭の幅から見積もる）
+  const fh = face ? face.h : 0;
+  let size;
+  if (fh > 20) size = clamp(0.95 * fh, 0.08 * MINWH, 0.30 * MINWH);
+  else {
+    let top = 1e9, bot = -1e9; for (const y of ys) { if (y < top) top = y; if (y > bot) bot = y; }
+    const ph = bot - top; let x0 = 1e9, x1 = -1e9;
+    for (let i = 0; i < xs.length; i++) if (ys[i] >= top + 0.08 * ph && ys[i] <= top + 0.18 * ph) { x0 = Math.min(x0, xs[i]); x1 = Math.max(x1, xs[i]); }
+    size = clamp(x1 > x0 ? x1 - x0 + cell : 0.15 * MINWH, 0.08 * MINWH, 0.30 * MINWH);
+  }
+  const t0 = tSeed.map(t => t + 0.5 * S.edge);
+  const flock = new Flock(seeds, t0, seeds.map(() => size * r.u(0.8, 1.15)), S.duration, r, center);
+  // 灰（体の色の粒が黒く変わりながら舞う）
+  const P = S.particles, pt = [];
+  for (let k = 0; k < P; k++) {
+    const j = r.i(xs.length), X = xs[j] + r.u(-0.5, 0.5) * cell, Y = ys[j] + r.u(-0.5, 0.5) * H / VH;
+    let best = 0, bd = 1e18; for (let c = 0; c < n; c++) { const dd = (X - seeds[c].x) ** 2 + (Y - seeds[c].y) ** 2; if (dd < bd) { bd = dd; best = c; } }
+    let ox = X - seeds[best].x, oy = Y - seeds[best].y; const m = Math.hypot(ox, oy) || 1; ox /= m; oy /= m;
+    const sp = r.u(0.10, 0.42) * MINWH;
+    let col = [120, 110, 105];
+    if (snapshotData) { const sx = clamp(Math.floor(X / W * snapshotData.w), 0, snapshotData.w - 1), sy = clamp(Math.floor(Y / H * snapshotData.h), 0, snapshotData.h - 1);
+      const o = (sy * snapshotData.w + sx) * 4; col = [snapshotData.d[o], snapshotData.d[o + 1], snapshotData.d[o + 2]]; }
+    pt.push({x: X, y: Y, t0: vAt(X, Y) + r.u(0, 0.6) * S.edge, vx: ox * sp + r.n(0, 0.05) * MINWH, vy: oy * sp + r.u(-0.25, -0.05) * MINWH,
+      tau: r.u(0.25, 0.6), rise: r.u(0.02, 0.10) * MINWH, swirl: r.u(0.004, 0.02) * MINWH, hz: r.u(1, 3), ph: r.u(0, 6.283),
+      life: r.u(0.45, 1.1), dark: r.u(0.6, 0.95), sz: Math.exp(r.n(0, 0.45)), col});
+  }
+  // 羽根
+  const fe = [];
+  for (let k = 0; k < S.feathers; k++) {
+    const s = seeds[r.i(n)];
+    fe.push({x: s.x + r.n(0, 0.03 * MINWH), y: s.y + r.n(0, 0.03 * MINWH), t0: tSeed[r.i(n)] + 0.5 * S.edge + r.u(0, 0.3),
+      vx: r.n(0, 0.25) * MINWH, vy: r.u(-0.55, -0.15) * MINWH, vt: r.u(0.06, 0.13) * MINWH, tau: r.u(0.25, 0.45),
+      amp: r.u(0.015, 0.045) * MINWH, hz: r.u(0.7, 1.5), ph: r.u(0, 6.283), tumble: r.u(0.4, 2.2),
+      len: Math.exp(r.u(Math.log(0.045), Math.log(0.10))) * MINWH, op: r.u(0.75, 0.95), a0: r.u(-40, 40) + (r() < 0.5 ? 90 : 0), spr: k % A.feathers.cells.length});
+  }
+  const b = {flock, seeds, t0, eyes: eyePts, eyeR, eyeV, pt, fe, lastAng: new Float32Array(n), bodyGone: S.dissolve + S.edge};
+  // 戻る演出は、烏が画面の外にいる時間を飛ばして始める
+  let end = S.duration; const st = {};
+  for (let t = 1.0; t < S.duration; t += 0.05) {
+    let on = false;
+    for (let i = 0; i < n && !on; i++) {
+      if (t <= t0[i]) { on = true; break; }
+      flock.state(t, i, st); const sx = flock.cx + flock.fpx * st.x / st.z, sy = flock.cy + flock.fpx * st.y / st.z;
+      const Lp = flock.fpx * flock.L[i] / st.z, m = 0.7 * Lp;
+      if (Lp > 3 && sx > -m && sx < W + m && sy > -m && sy < H + m) on = true;
+    }
+    if (!on) { end = t; break; }
+  }
+  b.returnStart = Math.min(S.duration, Math.max(end + 0.05, b.bodyGone + 0.4));
+  return b;
+}
+
+// ---------------------------------------------------------------- 描く
+const atlas = new Image(), feathersImg = new Image();
+atlas.src = A.crow.src; feathersImg.src = A.feathers.src;
+const CELL = A.crow.cell, LCELL = A.crow.L, VIEWS = A.crow.views, PHASES = A.crow.phases;
+const ST = {};
+function crowList(b, t, dir) {
+  const f = b.flock, list = [];
+  for (let i = 0; i < f.n; i++) {
+    const age = t - b.t0[i]; if (age <= 0) continue;
+    f.state(t, i, ST);
+    // カメラに近づきすぎた烏（飛び立つときの 2.5 倍以上に見える）は消す
+    const vis = smooth(0, 0.05, age) * smooth(0.23, 0.40, ST.z / f.L[i] / f.r0[i]) * clamp((S.duration - t) / 0.3, 0, 1);
+    if (vis < 0.01) continue;
+    const pop = 0.55 + 0.45 * smooth(0, 0.14, age), Z = ST.z;
+    const Lp = f.fpx * f.L[i] * pop / Z, x = f.cx + f.fpx * ST.x / Z, y = f.cy + f.fpx * ST.y / Z;
+    if (x < -1.3 * Lp || x > W + 1.3 * Lp || y < -1.3 * Lp || y > H + 1.3 * Lp) continue;
+    let vx = ST.vx, vy = ST.vy, vz = ST.vz, ph = ST.ph;
+    if (dir < 0) { vx = -vx; vy = -vy; vz = -vz; ph = -ph; }
+    const svx = f.fpx * (vx * Z - ST.x * vz) / (Z * Z), svy = f.fpx * (vy * Z - ST.y * vz) / (Z * Z);
+    const sp = Math.hypot(vx, vy, vz) || 1, pr = Math.hypot(ST.x, ST.y, Z);
+    const th = Math.asin(clamp((vx * ST.x + vy * ST.y + vz * Z) / (sp * pr), -1, 1)) * 180 / Math.PI;
+    let view = 0, bd = 1e9; VIEWS.forEach((vv, k) => { if (Math.abs(vv - th) < bd) { bd = Math.abs(vv - th); view = k; } });
+    const frame = ((Math.floor((((ph % 1) + 1) % 1) * PHASES)) % PHASES);
+    const s = Math.hypot(svx, svy);
+    let mirror, ang;
+    if (s < 1e-3) { ang = b.lastAng[i]; mirror = ang > 10; if (mirror) ang -= 20; }
+    else if (svx >= 0) { mirror = false; ang = Math.atan2(svy, svx); }
+    else { mirror = true; ang = Math.atan2(-svy, -svx); }
+    b.lastAng[i] = mirror ? ang + 20 : ang;
+    list.push({x, y, Z, Lp, vis, view, frame, mirror, ang, svx, svy, s});
+  }
+  return list.sort((a, c) => c.Z - a.Z);
+}
+function blit(c, img, sx, sy, sw, sh, x, y, ang, mirror, scale, alpha) {
+  c.save(); c.translate(x, y); c.rotate(ang); if (mirror) c.scale(-1, 1); c.scale(scale, scale);
+  c.globalAlpha = alpha; c.drawImage(img, sx, sy, sw, sh, -sw / 2, -sh / 2, sw, sh); c.restore();
+}
+function drawCrows(c, list) {
+  for (const k of list) {
+    const scale = k.Lp / LCELL, sx = k.frame * CELL, sy = k.view * CELL;
+    const disp = k.s / 90;                                  // シャッター 1/90 秒の間に動く距離
+    const N = clamp(Math.ceil(disp / 5), 1, 5);
+    const a1 = N === 1 ? k.vis : k.vis * (1 - Math.pow(0.03, 1 / N));
+    const ux = k.s > 1e-3 ? k.svx / k.s : 0, uy = k.s > 1e-3 ? k.svy / k.s : 0;
+    for (let j = 0; j < N; j++) {
+      const o = N === 1 ? 0 : (j / (N - 1) - 0.5) * disp;
+      blit(c, atlas, sx, sy, CELL, CELL, k.x + ux * o, k.y + uy * o, k.ang, k.mirror, scale, a1);
+    }
+  }
+}
+function drawShadows(c, list) {                             // 烏の落ち影: 小さく描いて引き伸ばす（ぼける）
+  if (S.shadow <= 0 || !list.length) return;
+  const sc = shadowC.width / W;
+  shadowX.setTransform(1, 0, 0, 1, 0, 0); shadowX.clearRect(0, 0, shadowC.width, shadowC.height);
+  if ("filter" in shadowX) shadowX.filter = "blur(1px)";
+  for (const k of list) blit(shadowX, atlas, k.frame * CELL, k.view * CELL, CELL, CELL,
+    (k.x + 0.012 * MINWH) * sc, (k.y + 0.035 * MINWH) * sc, k.ang, k.mirror, k.Lp / LCELL * sc, k.vis);
+  c.save(); c.globalAlpha = S.shadow; c.imageSmoothingQuality = "high"; c.drawImage(shadowC, 0, 0, W, H); c.restore();
+}
+function drawSmoke(c, b, t) {                              // 烏が飛び立つ所の黒いもや
+  for (let i = 0; i < b.flock.n; i++) {
+    const age = t - b.t0[i]; if (age <= 0 || age >= 0.45) continue;
+    const R = 0.035 * MINWH * (1 + 4 * age) * 1.6, a = 0.59 * Math.pow(1 - age / 0.45, 1.6), s = b.seeds[i];
+    const g = c.createRadialGradient(s.x, s.y, 0, s.x, s.y, R);
+    g.addColorStop(0, `rgba(${DARK},${a})`); g.addColorStop(0.55, `rgba(${DARK},${a * 0.6})`); g.addColorStop(1, `rgba(${DARK},0)`);
+    c.fillStyle = g; c.fillRect(s.x - R, s.y - R, 2 * R, 2 * R);
+  }
+}
+function eyeIntensity(b, t) {
+  if (!b.eyes.length) return 0;
+  const d = b.eyeV;
+  return smooth(0, 0.12, t) * (1 + 0.6 * Math.exp(-(((t - d) / 0.06) ** 2))) * (1 - smooth(d, d + 0.7 * S.edge, t));
+}
+function drawEyes(c, b, t) {                               // 本人の目が赤く光る
+  const a = eyeIntensity(b, t); if (a <= 0.01) return;
+  const r = b.eyeR, a1 = Math.min(a, 1);
+  for (const e of b.eyes) {
+    c.save();
+    c.globalCompositeOperation = "source-over";
+    c.fillStyle = `rgba(215,18,32,${0.9 * a1})`; c.beginPath(); c.arc(e.x, e.y, r, 0, 6.2832); c.fill();
+    c.fillStyle = `rgba(12,0,2,${0.85 * a1})`; c.beginPath(); c.arc(e.x, e.y, 0.38 * r, 0, 6.2832); c.fill();
+    c.globalCompositeOperation = "lighter";
+    let g = c.createRadialGradient(e.x, e.y, 0, e.x, e.y, 3.4 * r);
+    g.addColorStop(0, `rgba(255,30,40,${0.6 * a})`); g.addColorStop(0.35, `rgba(255,20,30,${0.22 * a})`); g.addColorStop(1, "rgba(255,20,30,0)");
+    c.fillStyle = g; c.fillRect(e.x - 3.4 * r, e.y - 3.4 * r, 6.8 * r, 6.8 * r);
+    c.translate(e.x, e.y); c.scale(1, 0.07);                // 横に伸びる光の筋（短く控えめ）
+    g = c.createRadialGradient(0, 0, 0, 0, 0, 1.8 * r * 1.6);
+    g.addColorStop(0, `rgba(255,170,150,${0.3 * a})`); g.addColorStop(1, "rgba(255,170,150,0)");
+    c.fillStyle = g; c.fillRect(-3 * r, -3 * r, 6 * r, 6 * r);
+    c.restore();
+  }
+}
+function drawAsh(c, b, t) {
+  const sc = MINWH / 720;
+  for (const p of b.pt) {
+    const a = t - p.t0; if (a <= 0 || a >= p.life) continue;
+    const e = p.tau * (1 - Math.exp(-a / p.tau)), an = 6.2832 * p.hz * a + p.ph;
+    const x = p.x + p.vx * e + p.swirl * Math.sin(an), y = p.y + p.vy * e - p.rise * a + 0.6 * p.swirl * Math.cos(an);
+    if (x < -4 || y < -4 || x > W + 4 || y > H + 4) continue;
+    const al = smooth(0, 0.04, a) * (1 - smooth(0.45 * p.life, p.life, a)) * 0.9 * Math.min(1, 0.55 * p.sz);
+    if (al < 0.02) continue;
+    const dk = smooth(0, 0.28, a) * p.dark, q = 1 - dk, pc = p.col;
+    c.fillStyle = `rgba(${Math.round(pc[0] * q + DARK[0] * dk)},${Math.round(pc[1] * q + DARK[1] * dk)},${Math.round(pc[2] * q + DARK[2] * dk)},${al.toFixed(3)})`;
+    c.beginPath(); c.arc(x, y, (1.1 + 0.9 * Math.min(p.sz, 2)) * sc, 0, 6.2832); c.fill();
+  }
+}
+function drawFeathers(c, b, t) {
+  const cells = A.feathers.cells, ref = A.feathers.len;
+  for (const f of b.fe) {
+    const a = t - f.t0; if (a <= 0) continue;
+    const e = f.tau * (1 - Math.exp(-a / f.tau)), sw = Math.sin(6.2832 * f.hz * a + f.ph);
+    const x = f.x + f.vx * e + f.amp * sw, y = f.y + f.vt * a + (f.vy - f.vt) * e;
+    const fade = smooth(0, 0.10, a) * clamp((S.duration - t) / 0.35, 0, 1); if (fade < 0.01) continue;
+    if (x < -f.len || x > W + f.len || y < -f.len || y > H + f.len) continue;
+    const width = 0.25 + 0.75 * Math.abs(Math.cos(6.2832 * f.tumble * a + f.ph));
+    const cl = cells[f.spr], s = f.len / ref;
+    c.save(); c.translate(x, y); c.rotate((f.a0 + 38 * sw) * Math.PI / 180); c.scale(s, s * width);
+    c.globalAlpha = fade * f.op; c.drawImage(feathersImg, cl.x, 0, cl.w, cl.h, -cl.ox, -cl.oy, cl.w, cl.h); c.restore();
+  }
+}
+function shakeOf(t) {                                       // 発動の瞬間（戻るときは着地の瞬間）の揺れと寄り
+  const span = 0.4; if (!opt.shake || t >= span) return null;
+  const k = smooth(0, 0.03, t) * (1 - t / span) ** 2, amp = 0.012 * MINWH * k;
+  const dx = amp * Math.sin(6.2832 * 17 * t), dy = amp * Math.sin(6.2832 * 13 * t + 1.3);
+  let zoom = 1 + 0.03 * Math.sin(Math.PI * Math.min(t / span, 1)) * (1 - t / span);
+  zoom = Math.max(zoom, 1 + 2.2 * Math.max(Math.abs(dx) / W, Math.abs(dy) / H) + 0.002);   // 縁が見えないように
+  return {dx, dy, zoom};
+}
+function baseTransform(sk) {
+  let m = new DOMMatrix();
+  if (opt.mirror) m = m.translate(W, 0).scale(-1, 1);
+  if (sk) m = m.translate((1 - sk.zoom) * W / 2 + sk.dx, (1 - sk.zoom) * H / 2 + sk.dy).scale(sk.zoom, sk.zoom);
+  return m;
+}
+
+// ---------------------------------------------------------------- 演出の状態
+let state = "visible", tStart = 0, burst = null;
+function now() { return performance.now() / 1000; }
+function toggle(src = "button") {
+  if (!W) return;
+  if (state === "vanishing" || state === "returning") return;
+  if (state === "visible") {
+    if (!roomReady) { toast("先に部屋を覚えさせてください（一度画面の外へ出るか「部屋を撮る」）", 4); return; }
+    const sw = Math.max(16, Math.round(W / 4)), sh = Math.max(16, Math.round(H / 4));
+    smallSnap.width = sw; smallSnap.height = sh; snapX.drawImage(video, 0, 0, sw, sh);
+    burst = makeBurst({d: snapX.getImageData(0, 0, sw, sh).data, w: sw, h: sh});
+    state = "vanishing"; tStart = now(); play("vanish");
+  } else if (state === "hidden") {
+    state = "returning"; tStart = now(); play("back", burst.returnStart);
+  }
+  window.karasu.lastToggle = src;
+}
+const smallSnap = document.createElement("canvas"), snapX = smallSnap.getContext("2d", {willReadFrequently: true});
+
+// ---------------------------------------------------------------- 音
+let actx = null, recDest = null; const sounds = {};
+async function initAudio() {
+  try {
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    await actx.resume();
+    for (const [k, uri] of [["vanish", A.sounds.vanish], ["back", A.sounds.back]]) {
+      const bin = atob(uri.split(",")[1]), buf = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      sounds[k] = await actx.decodeAudioData(buf.buffer);
+    }
+  } catch (e) { console.warn("audio", e); }
+}
+function wakeAudio() { if (actx && actx.state !== "running") actx.resume().catch(() => {}); }
+document.addEventListener("pointerdown", wakeAudio, true);            // 電話やアプリの切り替えで止まった音を、触ったときに戻す
+function play(name, retLen) {
+  if (!opt.sound || !actx || !sounds[name]) return;
+  wakeAudio();
+  const src = actx.createBufferSource(); src.buffer = sounds[name];
+  src.connect(actx.destination); if (recDest) src.connect(recDest);
+  if (name === "back") {                                    // 最後の「ぼふっ」を人が戻る瞬間にそろえる
+    const L = A.sounds.backLength;
+    if (retLen < L) src.start(actx.currentTime, L - retLen); else src.start(actx.currentTime + (retLen - L));
+  } else src.start();
+}
+
+// ---------------------------------------------------------------- 録画
+let rec = null, recChunks = [], recT0 = 0, clipBlob = null;
+function pickMime() {
+  for (const m of ["video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"])
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) return m;
+  return "";
+}
+const REC_MAX = 180;                                       // 録画は最長 3 分（メモリを使いすぎないように）
+let clipUrl = "";
+function toggleRec() {
+  if (rec) { rec.stop(); return; }
+  if (!window.MediaRecorder || !out.captureStream) { toast("この端末のブラウザは録画に対応していません", 4); return; }
+  wakeAudio();
+  const st = out.captureStream(30);
+  // 音が止まっている（iPhone の割り込みなど）ときは映像だけ録る: 音の入らない音声トラックがあると録画が止まることがある
+  if (actx && actx.state === "running") { recDest = actx.createMediaStreamDestination(); recDest.stream.getAudioTracks().forEach(t => st.addTrack(t)); }
+  const mime = pickMime();
+  try { rec = new MediaRecorder(st, mime ? {mimeType: mime, videoBitsPerSecond: 8e6} : {}); }
+  catch (e) { try { rec = new MediaRecorder(st); } catch (e2) { st.getTracks().forEach(t => t.stop()); recDest = null; toast("録画を始められませんでした", 4); return; } }
+  const r = rec;
+  recChunks = []; recT0 = now();
+  const finish = () => { st.getTracks().forEach(t => t.stop()); if (rec === r) rec = null; recDest = null;
+    $("rec").classList.remove("on"); $("rect").textContent = "録画"; };
+  r.ondataavailable = e => { if (e.data && e.data.size) recChunks.push(e.data); };
+  r.onerror = e => { finish(); toast("録画に失敗しました", 4); window.karasu.recError = String(e && e.error || e); };
+  r.onstop = () => {
+    finish();
+    const type = (r.mimeType || mime || "video/mp4").split(";")[0];
+    if (!recChunks.length) { toast("録画に失敗しました", 4); return; }
+    clipBlob = new Blob(recChunks, {type}); recChunks = [];
+    window.karasu.lastClip = {size: clipBlob.size, type: r.mimeType || type};
+    window.karasu.clipBase64 = () => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(clipBlob); });
+    showClip();
+  };
+  r.start();
+  $("rec").classList.add("on");
+}
+function showClip() {
+  if (clipUrl) URL.revokeObjectURL(clipUrl);
+  const url = clipUrl = URL.createObjectURL(clipBlob);
+  $("clipv").src = url;
+  const ext = clipBlob.type.includes("mp4") ? "mp4" : "webm";
+  const file = new File([clipBlob], `karasu_bunshin.${ext}`, {type: clipBlob.type});
+  const canShare = navigator.canShare && navigator.canShare({files: [file]});
+  $("clipsave").style.display = canShare ? "" : "none";
+  $("cliplink").style.display = canShare ? "none" : "";
+  $("cliplink").href = url; $("cliplink").download = file.name;
+  $("clipsave").onclick = async () => { try { await navigator.share({files: [file]}); } catch (e) {} };
+  openSheet("clip");
+}
+
+// ---------------------------------------------------------------- 画面の操作
+function openSheet(id) { $(id).classList.add("open"); $("shade").classList.add("open"); document.body.classList.add("sheeting"); }
+function closeSheets() {
+  document.querySelectorAll(".sheet").forEach(s => s.classList.remove("open")); $("shade").classList.remove("open");
+  document.body.classList.remove("sheeting"); try { $("clipv").pause(); } catch (e) {}
+}
+function syncOpts() {
+  for (const k of Object.keys(opt)) { const b = $("o_" + k); if (b) b.setAttribute("aria-checked", String(!!opt[k])); }
+  try { localStorage.setItem("karasu.opt", JSON.stringify(opt)); } catch (e) {}
+}
+for (const k of Object.keys(opt)) { const b = $("o_" + k); if (b) b.onclick = () => { opt[k] = !opt[k]; syncOpts(); }; }
+syncOpts();
+$("trig").onclick = () => toggle("button");
+$("rec").onclick = toggleRec;
+$("menub").onclick = () => openSheet("menu");
+$("menuclose").onclick = closeSheets; $("clipclose").onclick = closeSheets; $("shade").onclick = closeSheets;
+let countdown = 0;
+$("roomb").onclick = () => {
+  if (state !== "visible" || countdown) return;
+  countdown = 3; $("count").textContent = "3"; toast("画面の外へ出てください", 3);
+  const step = () => { countdown--; if (countdown > 0) { $("count").textContent = String(countdown); setTimeout(step, 1000); }
+    else { $("count").textContent = ""; beginCapture(); } };
+  setTimeout(step, 1000);
+};
+// 共有モード: ボタンを隠し、画面タップで烏分身、長押しで戻す
+let pressT = 0, pressTimer = 0;
+$("sharego").onclick = () => { closeSheets(); document.body.classList.add("share"); toast("共有モード: タップで烏分身 / 長押しでボタンを戻す", 3); };
+out.addEventListener("contextmenu", e => e.preventDefault());
+const cancelPress = () => { clearTimeout(pressTimer); pressT = 0; };
+out.addEventListener("pointercancel", cancelPress);
+out.addEventListener("pointerdown", e => {
+  if (!document.body.classList.contains("share") || !e.isPrimary) return;
+  pressT = now(); clearTimeout(pressTimer);
+  pressTimer = setTimeout(() => { document.body.classList.remove("share"); pressT = 0; toast("ボタンを表示しました", 2); }, 800);
+});
+out.addEventListener("pointerup", e => {
+  if (!e.isPrimary) return;
+  clearTimeout(pressTimer);
+  if (document.body.classList.contains("share") && pressT && now() - pressT < 0.6) toggle("tap");
+  pressT = 0;
+});
+
+// ---------------------------------------------------------------- 検出（MediaPipe）
+let seg = null, handLm = null, faceDet = null, lastTs = 0, VIS = null, FILES = null;
+const delegateOf = {}, mpErr = {};
+function ts() { const t = performance.now(); lastTs = Math.max(lastTs + 1, t); return lastTs; }
+const TASKS = {
+  seg: () => [VIS.ImageSegmenter, {baseOptions: {modelAssetPath: `${MB}/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite`},
+    runningMode: "VIDEO", outputConfidenceMasks: true, outputCategoryMask: false}],
+  hand: () => [VIS.HandLandmarker, {baseOptions: {modelAssetPath: `${MB}/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task`},
+    runningMode: "VIDEO", numHands: 2, minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5}],
+  face: () => [VIS.FaceDetector, {baseOptions: {modelAssetPath: `${MB}/face_detector/blaze_face_short_range/float16/latest/blaze_face_short_range.tflite`},
+    runningMode: "VIDEO", minDetectionConfidence: 0.5}],
+};
+const RUN = {seg: (t, img) => t.segmentForVideo(img, ts()), hand: (t, img) => t.detectForVideo(img, ts()), face: (t, img) => t.detectForVideo(img, ts())};
+const warmC = document.createElement("canvas"); warmC.width = warmC.height = 64;
+async function makeTask(name, delegates = ["GPU", "CPU"]) {
+  const [Cls, opts] = TASKS[name]();
+  for (const delegate of delegates) {
+    let t = null;
+    try {
+      t = await Cls.createFromOptions(FILES, {...opts, baseOptions: {...opts.baseOptions, delegate}});
+      const r = RUN[name](t, warmC); if (r && r.close) r.close();     // 1 回試しに動かす（GPU で動かない端末はここで CPU に切り替え）
+      delegateOf[name] = delegate; return t;
+    } catch (e) {
+      try { if (t) t.close(); } catch (e2) {}
+      if (delegate === delegates[delegates.length - 1]) throw e;
+    }
+  }
+}
+function setTask(name, t) { if (name === "seg") seg = t; else if (name === "hand") handLm = t; else faceDet = t; }
+async function loadModels(say) {
+  VIS = await import(`${TV}/vision_bundle.mjs`);
+  say("読み込み中…（1/4）");
+  FILES = await VIS.FilesetResolver.forVisionTasks(`${TV}/wasm`);
+  say("読み込み中…（2/4）"); seg = await makeTask("seg");
+  say("読み込み中…（3/4）"); handLm = await makeTask("hand");
+  say("読み込み中…（4/4）"); faceDet = await makeTask("face");
+}
+// 検出が続けて失敗したら（GPU で動かない端末など）、CPU で作り直す
+function safe(name, fn) {
+  try { const r = fn(); mpErr[name] = 0; return r; }
+  catch (e) {
+    mpErr[name] = (mpErr[name] || 0) + 1; window.karasu.mpError = `${name}: ${e && e.message || e}`;
+    if (mpErr[name] === 5 && delegateOf[name] === "GPU") {
+      setTask(name, null);
+      makeTask(name, ["CPU"]).then(t => setTask(name, t)).catch(err => { window.karasu.error = String(err); });
+    }
+    return null;
+  }
+}
+// テスト用: 部屋の画像との差で人物のマスクを作る（偽カメラの合成映像では MediaPipe が人と見なさないため）
+const testC = document.createElement("canvas"), testX = testC.getContext("2d", {willReadFrequently: true});
+function testMask() {
+  const w = 160, h = Math.round(160 * H / W); testC.width = w; testC.height = h;
+  testX.drawImage(video, 0, 0, w, h); const a = testX.getImageData(0, 0, w, h).data;
+  const out8 = new Float32Array(w * h);
+  if (window.karasu.testRoom) {
+    const b = window.karasu.testRoom;
+    for (let i = 0; i < w * h; i++) { const d = Math.abs(a[i * 4] - b[i * 4]) + Math.abs(a[i * 4 + 1] - b[i * 4 + 1]) + Math.abs(a[i * 4 + 2] - b[i * 4 + 2]); out8[i] = d > 40 ? 1 : 0; }
+  }
+  return {data: out8, w, h, room: a};
+}
+
+const segC = document.createElement("canvas"), segX = segC.getContext("2d");
+function detect(frameNo) {
+  const vw = video.videoWidth, vh = video.videoHeight, sx = W / vw, sy = H / vh;
+  const busy = state === "vanishing" || state === "returning";     // 演出中は手と顔を見ない（使わないので軽くする）
+  const t0 = performance.now();
+  if (TEST && Q.get("test") === "diff") {
+    const m = testMask(); window.karasu.lastFrameSmall = m.room; setMask(m.data, m.w, m.h);
+  } else if (seg) {
+    safe("seg", () => {
+      // 切り抜きのモデルは 256x256 で見るので、縮めた映像を渡す（マスクの読み出しも小さくなる）
+      const s = 256 / Math.max(W, H), sw = Math.round(W * s), sh = Math.round(H * s);
+      if (segC.width !== sw || segC.height !== sh) { segC.width = sw; segC.height = sh; }
+      segX.drawImage(video, 0, 0, sw, sh);
+      const res = seg.segmentForVideo(segC, ts());
+      try {
+        const mk = res.confidenceMasks && res.confidenceMasks[0];
+        if (mk) { setMask(mk.getAsFloat32Array(), mk.width, mk.height); window.karasu.maskSize = [mk.width, mk.height]; }
+      } finally { if (res.close) res.close(); else if (res.confidenceMasks) res.confidenceMasks.forEach(m => m.close && m.close()); }
+    });
+  }
+  const t1 = performance.now();
+  const r = faceDet && !busy && frameNo % 4 === 1 ? safe("face", () => faceDet.detectForVideo(video, ts())) : null;
+  if (r) {
+    const d = r.detections && r.detections[0];
+    if (d && d.boundingBox) {
+      const bb = d.boundingBox; face = {x: bb.originX * sx, y: bb.originY * sy, w: bb.width * sx, h: bb.height * sy};
+      eyes = (d.keypoints || []).slice(0, 2).map(k => ({x: k.x * W, y: k.y * H}));
+      window.karasu.faceSeen = (window.karasu.faceSeen || 0) + 1;
+    } else { face = null; eyes = []; }
+  }
+  const t2 = performance.now();
+  let fresh = false;
+  const hr = handLm && !busy && frameNo % 2 === 0 ? safe("hand", () => handLm.detectForVideo(video, ts())) : null;
+  if (hr) { hands = (hr.landmarks || []).map(lm => lm.map(p => ({x: p.x * W, y: p.y * H}))); fresh = true; }
+  const t3 = performance.now();
+  const s = window.karasu.stats; s.seg = t1 - t0; s.face = t2 - t1; s.hand = t3 - t2;
+  return fresh;
+}
+
+// ---------------------------------------------------------------- 毎フレーム
+let frameNo = 0, lastT = 0, lastHandT = 0, fpsAcc = 0, fpsN = 0;
+function frame() {
+  const T = now(), dt = lastT ? T - lastT : 1 / 30; lastT = T;
+  const t0 = performance.now();
+  if (fitSize()) hint("");
+  const fresh = detect(frameNo);
+  autoCapture(dt);
+  if (fresh) {                                             // 合掌
+    const hdt = lastHandT ? T - lastHandT : dt; lastHandT = T;
+    const busy = state === "vanishing" || state === "returning";
+    if (opt.gesture && !busy && trig.update(praying(), hdt)) toggle("gesture");
+    if (busy) trig.score = 0;
+    $("trig").style.setProperty("--p", trig.score.toFixed(3));
+  }
+  // 状態
+  let mode = 0, t = 0, dir = 1;
+  if (state === "vanishing") { t = T - tStart; if (t >= S.duration) state = "hidden"; else mode = 1; }
+  if (state === "returning") { const u = T - tStart; if (u >= burst.returnStart) { state = "visible"; } else { mode = 1; t = burst.returnStart - u; dir = -1; } }
+  if (state === "hidden") mode = 2;
+  $("trig").classList.toggle("busy", mode === 1);
+  const t1 = performance.now();
+  const src = glLost ? video : glc;                         // WebGL を作り直している間は生の映像をそのまま出す
+  if (!glLost) {
+    glDraw(mode, t, mode === 1 ? 1 - smooth(0, S.blendIn, t) : 0);
+    feedCapture(mode);
+    if (frameNo % 4 === 1) harmonize();
+  }
+  const sk = mode === 1 ? shakeOf(t) : null;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (sk) { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H); }
+  ctx.setTransform(baseTransform(sk));
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(src, 0, 0, W, H);
+  if (mode === 1) {
+    const list = crowList(burst, t, dir);
+    drawSmoke(ctx, burst, t);
+    drawShadows(ctx, list);
+    drawEyes(ctx, burst, t);
+    drawAsh(ctx, burst, t);
+    if (dir > 0) drawFeathers(ctx, burst, t);
+    drawCrows(ctx, list);
+    window.karasu.crowsDrawn = list.length;
+    window.karasu.maxCrows = Math.max(window.karasu.maxCrows || 0, list.length);
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const t2 = performance.now();
+  // 表示
+  if (rec) { $("rect").textContent = "● " + fmtTime(T - recT0); if (T - recT0 > REC_MAX && rec.state === "recording") rec.stop(); }
+  if (!roomReady && !capture && !countdown) hint("一度画面の外へ出ると、誰もいない部屋を覚えます");
+  else if (capture) hint("部屋を撮っています…");
+  else if (state === "hidden") hint("");
+  else hint("");
+  const s = window.karasu.stats; s.update = t1 - t0 - s.seg - s.face - s.hand; s.render = t2 - t1; s.total = t2 - t0;
+  fpsAcc += dt; fpsN++; if (fpsAcc >= 1) { s.fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; }
+  window.karasu.state = state; window.karasu.roomReady = roomReady; window.karasu.coverage = coverage;
+  if (TEST && window.karasu.snapPlan) {                    // テスト: 決めた時刻のコマを保存
+    const plan = window.karasu.snapPlan[state], u = T - tStart, done = window.karasu.snapDone;
+    done[state] = done[state] || 0;
+    if (plan && done[state] < plan.length && u >= plan[done[state]]) {
+      window.karasu.snaps.push({state, u: +u.toFixed(3), t: +t.toFixed(3), url: out.toDataURL("image/jpeg", 0.85)});
+      done[state]++;
+    }
+  }
+  window.karasu.frames = ++frameNo;
+}
+const fmtTime = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+// 毎フレーム: カメラの新しいコマごとに描く。止まったら（iPhone で別のアプリから戻ったときなど）再生し直し、
+// それでもコマが来なければ画面の更新に合わせて描き続ける
+let lastTick = 0, pend = 0, pendKind = "";
+function loop() {
+  const tick = () => {
+    pend = 0; lastTick = performance.now();
+    try { if (video.readyState >= 2) frame(); } catch (e) { console.error(e); window.karasu.error = String(e && e.stack || e); }
+    schedule();
+  };
+  const schedule = (raf = false) => {
+    if (pend) return;
+    if (!raf && video.requestVideoFrameCallback) { pendKind = "v"; pend = video.requestVideoFrameCallback(tick); }
+    else { pendKind = "r"; pend = requestAnimationFrame(tick); }
+  };
+  schedule();
+  setInterval(() => {
+    if (document.visibilityState !== "visible") return;
+    if (video.paused && stream) video.play().catch(() => {});
+    if (performance.now() - lastTick > 1200 && pend) {
+      if (pendKind === "v" && video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(pend); else if (pendKind === "r") cancelAnimationFrame(pend);
+      pend = 0; schedule(true);
+    }
+  }, 1000);
+}
+
+// ---------------------------------------------------------------- 開始
+window.karasu = {stats: {}, toggle, state, beginCapture, error: null, ready: false,
+  setTestRoom() { const w = 160, h = Math.round(160 * H / W); testC.width = w; testC.height = h; testX.drawImage(video, 0, 0, w, h);
+    this.testRoom = testX.getImageData(0, 0, w, h).data.slice(); },
+  toggleRec, get opt() { return opt; },
+  snaps: [], snapDone: {},
+  testGesture(hs, f) { const h0 = hands, f0 = face; hands = hs; face = f; const r = praying(); hands = h0; face = f0; return r; },
+  crowsAt(t) { if (!burst) return null; const f = burst.flock, st = {}, out = [];
+    for (let i = 0; i < f.n; i++) { f.state(t, i, st); out.push([Math.round(f.cx + f.fpx * st.x / st.z), Math.round(f.cy + f.fpx * st.y / st.z),
+      Math.round(f.fpx * f.L[i] / st.z), +(st.z / f.L[i]).toFixed(1), +burst.t0[i].toFixed(2)]); } return {W, H, out}; },
+  get burstInfo() { return burst && {returnStart: burst.returnStart, eyeV: burst.eyeV, crows: burst.flock.n, bodyGone: burst.bodyGone}; }};
+let wake = null;
+async function start() {
+  const go = $("go"), say = m => $("startmsg").textContent = m;
+  go.disabled = true;
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("このブラウザはカメラを使えません（Safari で https のページとして開いてください）");
+    say("カメラを準備中…");
+    const audio = initAudio();
+    await startCamera();
+    glInit(); fitSize();
+    if (!TEST || Q.get("test") !== "diff" || Q.has("mp")) await loadModels(say);
+    await audio;
+    $("start").style.display = "none";
+    window.karasu.ready = true;
+    try { wake = await navigator.wakeLock?.request("screen"); } catch (e) {}
+    if (!wake && !TEST) setTimeout(() => toast("画面が自動で消えるときは、設定 →「画面表示と明るさ」→「自動ロック」を「なし」に", 6), 4000);
+    loop();
+  } catch (e) {
+    console.error(e); window.karasu.error = String(e && e.message || e);
+    say(e && e.name === "NotAllowedError" ? "カメラの使用が許可されていません。設定 → Safari → カメラ で「許可」にしてください" : "開始できませんでした: " + (e && e.message || e));
+    go.disabled = false;
+  }
+}
+$("go").onclick = start;
+async function resumeAll() {
+  if (document.visibilityState !== "visible" || !window.karasu.ready) return;
+  wakeAudio();
+  try { if (wake === null || wake.released) wake = await navigator.wakeLock?.request("screen"); } catch (e) {}
+  if (!stream || stream.getVideoTracks().every(t => t.readyState === "ended")) { try { await startCamera(); } catch (e) {} }
+  else if (video.paused) video.play().catch(() => {});
+}
+document.addEventListener("visibilitychange", resumeAll);
+window.addEventListener("pageshow", resumeAll);
+if (TEST) $("go").click();
+}
+</script>
+</body>
+</html>

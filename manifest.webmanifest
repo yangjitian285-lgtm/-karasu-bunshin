@@ -1,0 +1,13 @@
+{
+  "name": "烏分身カメラ",
+  "short_name": "烏分身",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#0c0a0c",
+  "theme_color": "#0c0a0c",
+  "icons": [
+    {"src": "icon-180.png", "sizes": "180x180", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}
+  ]
+}

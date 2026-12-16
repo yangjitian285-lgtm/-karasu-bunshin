@@ -1,0 +1,6 @@
+# PC だけで使う開発用のファイル（公開しない）
+make_assets.py
+make_test_video.py
+test_web.mjs
+serve.py
+__pycache__/
